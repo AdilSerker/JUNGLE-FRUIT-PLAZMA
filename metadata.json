@@ -1,0 +1,7 @@
+{
+  "name": "JUNGLE FRUIT PLAZMA",
+  "description": "Интерактивная WebGL симуляция мета-шаров (metaballs), имитирующая поведение жидкости в невесомости с использованием Raymarching шейдеров.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
