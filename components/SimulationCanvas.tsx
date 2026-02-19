@@ -389,9 +389,10 @@ interface SimulationCanvasProps {
     config: SimulationConfig;
     configRef: React.MutableRefObject<SimulationConfig>;
     analyser: AnalyserNode | null;
+    rotationAngleRef: React.MutableRefObject<number>;
 }
 
-export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({ config, configRef, analyser }) => {
+export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({ config, configRef, analyser, rotationAngleRef }) => {
   const blobsRef = useRef<BlobData[]>(initBlobs());
 
   return (
@@ -400,7 +401,7 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({ config, conf
         configRef={configRef}
       />
       <PhysicsHandler config={config} configRef={configRef} blobs={blobsRef.current} analyser={analyser} />
-      <LiquidShader blobs={blobsRef.current} configRef={configRef} />
+      <LiquidShader blobs={blobsRef.current} configRef={configRef} rotationAngleRef={rotationAngleRef} />
     </Canvas>
   );
 };

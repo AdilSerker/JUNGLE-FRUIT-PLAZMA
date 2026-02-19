@@ -26,6 +26,7 @@ const fragmentShader = `
   uniform vec3 uCameraPos;
   uniform mat4 uCameraWorldMatrix;
   uniform float uTanHalfFov;
+  uniform float uRotationAngle;
 
   uniform vec4 uBlobData[${MAX_BLOBS}]; 
   uniform int uBlobTypes[${MAX_BLOBS}]; 
@@ -122,11 +123,21 @@ const fragmentShader = `
 
   void main() {
     vec2 uv = vUv * 2.0 - 1.0;
+
+    // Apply aspect ratio FIRST so the screen shape is baked in before rotation.
+    // This prevents squishing when rotated 90°/270° — the aspect-corrected space
+    // is then rotated uniformly, so pixels remain square from the camera's perspective.
     float aspect = uResolution.x / uResolution.y;
-    
+    uv.x *= aspect;
+
+    // Rotate in aspect-corrected space
+    float cosA = cos(uRotationAngle);
+    float sinA = sin(uRotationAngle);
+    uv = vec2(cosA * uv.x + sinA * uv.y, -sinA * uv.x + cosA * uv.y);
+
     // --- 3D Camera Ray Generation ---
-    // Generate ray direction in Camera Space
-    vec3 dirCamera = normalize(vec3(uv.x * aspect * uTanHalfFov, uv.y * uTanHalfFov, -1.0));
+    // Aspect already applied — use uv directly (no extra * aspect here)
+    vec3 dirCamera = normalize(vec3(uv.x * uTanHalfFov, uv.y * uTanHalfFov, -1.0));
     
     // Transform to World Space
     vec3 rd = normalize((uCameraWorldMatrix * vec4(dirCamera, 0.0)).xyz);
@@ -188,6 +199,7 @@ const fragmentShader = `
 interface LiquidShaderProps {
   blobs: BlobData[];
   configRef: React.MutableRefObject<SimulationConfig>;
+  rotationAngleRef: React.MutableRefObject<number>;
 }
 
 // Explicitly type these variables as any to bypass "IntrinsicElements" TS errors
@@ -196,7 +208,7 @@ const Mesh = 'mesh' as any;
 const PlaneGeometry = 'planeGeometry' as any;
 const ShaderMaterial = 'shaderMaterial' as any;
 
-export const LiquidShader: React.FC<LiquidShaderProps> = ({ blobs, configRef }) => {
+export const LiquidShader: React.FC<LiquidShaderProps> = ({ blobs, configRef, rotationAngleRef }) => {
   const materialRef = useRef<THREE.ShaderMaterial>(null);
   
   // We don't rely on viewport for geometry size anymore since we use a fullscreen quad in vertex shader
@@ -221,6 +233,7 @@ export const LiquidShader: React.FC<LiquidShaderProps> = ({ blobs, configRef }) 
       const conf = configRef.current;
       
       materialRef.current.uniforms.uTime.value = state.clock.getElapsedTime();
+      materialRef.current.uniforms.uRotationAngle.value = rotationAngleRef.current * (Math.PI / 180);
       
       // Update Resolution
       materialRef.current.uniforms.uResolution.value.set(state.size.width, state.size.height);
@@ -288,6 +301,7 @@ export const LiquidShader: React.FC<LiquidShaderProps> = ({ blobs, configRef }) 
   // Initial uniforms - values will be overwritten in useFrame by configRef immediately
   const uniforms = useMemo(() => ({
     uTime: { value: 0 },
+    uRotationAngle: { value: 0 },
     uResolution: { value: new THREE.Vector2(1, 1) }, 
     
     // Camera Uniforms

@@ -30,6 +30,8 @@ const App: React.FC = () => {
   const [simKey, setSimKey] = useState(0);
   const [audioStarted, setAudioStarted] = useState(false);
   const [immersiveMode, setImmersiveMode] = useState(false);
+  const [viewportRotation, setViewportRotation] = useState(0);
+  const viewportRotationRef = useRef(0);
   
   // Audio State
   const analyserRef = useRef<AnalyserNode | null>(null);
@@ -164,7 +166,7 @@ const App: React.FC = () => {
         const finalSx = overlay.scaleX * scaleMod;
         const finalSy = overlay.scaleY * scaleMod;
         
-        el.style.transform = `translate(${overlay.offsetX}px, ${overlay.offsetY}px) scale(${finalSx}, ${finalSy})`;
+        el.style.transform = `rotate(${viewportRotationRef.current}deg) translate(${overlay.offsetX}px, ${overlay.offsetY}px) scale(${finalSx}, ${finalSy})`;
         // Use vmin instead of % to prevent aspect ratio distortion on window resize
         el.style.width = `${overlay.sizeX}vmin`;
         el.style.height = `${overlay.sizeY}vmin`;
@@ -319,7 +321,8 @@ const App: React.FC = () => {
        
        if (elActive) {
            const conf = currentConfigRef.current;
-           elActive.style.transform = `translate(${conf.overlay.offsetX}px, ${conf.overlay.offsetY}px) scale(${conf.overlay.scaleX}, ${conf.overlay.scaleY})`;
+           const rot = viewportRotationRef.current;
+           elActive.style.transform = `rotate(${rot}deg) translate(${conf.overlay.offsetX}px, ${conf.overlay.offsetY}px) scale(${conf.overlay.scaleX}, ${conf.overlay.scaleY})`;
            // Use vmin for static render too
            elActive.style.width = `${conf.overlay.sizeX}vmin`;
            elActive.style.height = `${conf.overlay.sizeY}vmin`;
@@ -419,6 +422,14 @@ const App: React.FC = () => {
     setSimKey(prev => prev + 1);
   }, []);
 
+  const handleRotateViewport = useCallback(() => {
+    setViewportRotation(prev => {
+      const next = (prev + 90) % 360;
+      viewportRotationRef.current = next;
+      return next;
+    });
+  }, []);
+
   const toggleImmersive = useCallback(() => {
     if (!immersiveMode) {
       document.documentElement.requestFullscreen().catch((err) => {
@@ -467,6 +478,7 @@ const App: React.FC = () => {
           config={config}
           configRef={currentConfigRef} 
           analyser={analyserRef.current}
+          rotationAngleRef={viewportRotationRef}
         />
       </div>
 
@@ -483,8 +495,7 @@ const App: React.FC = () => {
                 boxShadow: '0 0 0 200vmax black',
                 outline: '100px solid black',
                 willChange: 'transform, opacity',
-                transition: 'none', // FORCE disable CSS transitions
-                // Styles managed by RAF completely
+                transition: 'none',
               }}
             />
             {/* Layer 1 */}
@@ -498,8 +509,7 @@ const App: React.FC = () => {
                 boxShadow: '0 0 0 200vmax black',
                 outline: '100px solid black',
                 willChange: 'transform, opacity',
-                transition: 'none', // FORCE disable CSS transitions
-                // Styles managed by RAF completely
+                transition: 'none',
               }}
             />
         </div>
@@ -526,6 +536,20 @@ const App: React.FC = () => {
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 4l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
             </svg>
+        </button>
+      )}
+
+      {/* Rotate Viewport Button */}
+      {audioStarted && !immersiveMode && (
+        <button
+          onClick={handleRotateViewport}
+          className="absolute top-4 left-14 z-40 flex flex-col items-center text-white/50 hover:text-white transition-colors p-2"
+          title={`Rotate Viewport (current: ${viewportRotation}°)`}
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span className="text-[9px] font-mono leading-none mt-0.5">{viewportRotation}°</span>
         </button>
       )}
 
